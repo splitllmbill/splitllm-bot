@@ -17,7 +17,7 @@ references the original Telegram message instead of an ephemeral local file.
 - [ ] Add authenticated app-side Telegram linking/unlinking: short-lived,
       single-use code tied to the logged-in account; never trust a typed user ID.
 - [ ] Implement `/api/bot/*` adapters with service-secret verification AND a
-      verified Telegram-to-account mapping. Never send a Supabase service key
+      verified Telegram-to-account mapping. Never send a Firebase Admin credential
       to the bot or accept a Telegram ID as authorization by itself.
 - [ ] Add durable idempotency for Telegram `update_id` at the expense-write
       boundary; Telegram retries webhooks. In-memory deduplication is inadequate.
