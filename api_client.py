@@ -35,17 +35,17 @@ class APIClient:
 
     def get_groups(self, telegram_id):
         url = f"{self.base_url}/api/bot/groups"
-        response = requests.get(url, headers=self._get_headers(telegram_id))
+        response = requests.get(url, headers=self._get_headers(telegram_id), timeout=30)
         return self._handle_response(response)
 
     def get_friends(self, telegram_id):
         url = f"{self.base_url}/api/bot/friends"
-        response = requests.get(url, headers=self._get_headers(telegram_id))
+        response = requests.get(url, headers=self._get_headers(telegram_id), timeout=30)
         return self._handle_response(response)
 
     def get_stats(self, telegram_id):
         url = f"{self.base_url}/api/bot/stats"
-        response = requests.get(url, headers=self._get_headers(telegram_id))
+        response = requests.get(url, headers=self._get_headers(telegram_id), timeout=30)
         return self._handle_response(response)
 
     def get_dues(self, telegram_id, filter_by=None):
@@ -53,13 +53,13 @@ class APIClient:
         params = {}
         if filter_by:
             params['filter'] = filter_by
-        response = requests.get(url, headers=self._get_headers(telegram_id), params=params)
+        response = requests.get(url, headers=self._get_headers(telegram_id), params=params, timeout=30)
         return self._handle_response(response)
 
     def post_personal_expense(self, telegram_id, text):
         url = f"{self.base_url}/api/bot/expense/personal"
         data = {"text": text}
-        response = requests.post(url, json=data, headers=self._get_headers(telegram_id))
+        response = requests.post(url, json=data, headers=self._get_headers(telegram_id), timeout=30)
         return self._handle_response(response)
 
     def post_group_expense(self, telegram_id, group_name, amount, description):
@@ -69,7 +69,7 @@ class APIClient:
             "amount": amount,
             "description": description
         }
-        response = requests.post(url, json=data, headers=self._get_headers(telegram_id))
+        response = requests.post(url, json=data, headers=self._get_headers(telegram_id), timeout=30)
         return self._handle_response(response)
 
     def post_receipt(self, telegram_id, image_file, group_id=None):
@@ -83,13 +83,11 @@ class APIClient:
         if group_id:
             data['group_id'] = group_id
             
-        response = requests.post(url, files=files, data=data, headers=headers)
+        response = requests.post(url, files=files, data=data, headers=headers, timeout=60)
         return self._handle_response(response)
 
     def check_linkage(self, telegram_id):
         """Simple ping to check if user exists/linked"""
         # We can use get_stats or a dedicated ping endpoint. Using groups for now as it's lightweight.
         res = self.get_groups(telegram_id)
-        if "error" in res and "User not linked" in res["error"]:
-            return False
-        return True
+        return "error" not in res

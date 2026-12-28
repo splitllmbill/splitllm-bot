@@ -1,5 +1,6 @@
 import os
 import logging
+import tempfile
 from dotenv import load_dotenv
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, ContextTypes, CommandHandler, MessageHandler, filters, CallbackQueryHandler
@@ -37,7 +38,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await update.message.reply_text(
             f"Hi {user.first_name}! Your account is not linked.\n"
-            "Please go to the SplitLLM App -> Profile -> Connect Telegram using your User ID: `{user.id}`"
+            f"Please go to the SplitLLM App -> Profile -> Connect Telegram using your User ID: {user.id}"
         )
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -125,7 +126,6 @@ async def handle_text_expense(update: Update, context: ContextTypes.DEFAULT_TYPE
         await update.message.reply_text(f"Added Personal Expense:\n{expense.get('description', 'Item')} - {expense.get('amount', 0)}")
 
 async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    photo_file = await update.message.photo[-1].get_file()
     
     # We need to pick a group first.
     # Fetch groups to show as buttons
@@ -139,19 +139,13 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("You have no groups to add this receipt to.")
         return
 
-    # Download photo temporarily
-    file_path = f"temp_{update.effective_user.id}.jpg"
-    await photo_file.download_to_drive(file_path)
-    
-    # Store file path in user_data to use in callback
-    context.user_data['receipt_path'] = file_path
-    
     keyboard = []
     for g in groups_list:
         keyboard.append([InlineKeyboardButton(g['name'], callback_data=f"GROUP:{g['id']}")])
     
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text("Select a group for this receipt:", reply_markup=reply_markup)
+    await update.message.reply_text("Select a group for this receipt:", reply_markup=reply_markup,
+                                    reply_to_message_id=update.message.message_id)
 
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -160,21 +154,18 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = query.data
     if data.startswith("GROUP:"):
         group_id = data.split(":")[1]
-        file_path = context.user_data.get('receipt_path')
-        
-        if not file_path or not os.path.exists(file_path):
-            await query.edit_message_text("Error: Receipt file expired or missing. Please upload again.")
+        original = query.message.reply_to_message
+        if not original or not original.photo:
+            await query.edit_message_text("Receipt unavailable. Please upload again.")
             return
-            
+        photo = await original.photo[-1].get_file()
+        image = await photo.download_as_bytearray()
         await query.edit_message_text(f"Processing receipt for group ID {group_id}...")
-        
-        with open(file_path, 'rb') as f:
-            res = api.post_receipt(update.effective_user.id, f, group_id)
-            
-        # Cleanup
-        os.remove(file_path)
-        del context.user_data['receipt_path']
-        
+        with tempfile.TemporaryFile() as receipt:
+            receipt.write(image)
+            receipt.seek(0)
+            res = api.post_receipt(update.effective_user.id, receipt, group_id)
+
         if "error" in res:
             await query.message.reply_text(f"Error processing receipt: {res['error']}")
         else:
@@ -203,10 +194,10 @@ async def g_expense(update: Update, context: ContextTypes.DEFAULT_TYPE):
         exp = res.get("expense", {})
         await update.message.reply_text(f"Added Group Expense to '{group_name}':\n{exp.get('description', description)} - {exp.get('amount', amount)}")
 
-if __name__ == '__main__':
+def build_application():
     if not TOKEN:
         print("Error: TELEGRAM_BOT_TOKEN not found in .env")
-        exit(1)
+        raise RuntimeError("TELEGRAM_BOT_TOKEN is required")
         
     application = ApplicationBuilder().token(TOKEN).build()
     
@@ -227,6 +218,9 @@ if __name__ == '__main__':
     # Callback handler
     application.add_handler(CallbackQueryHandler(button_callback))
     
-    print("Bot is running...")
-    application.run_polling()
+    return application
 
+
+if __name__ == '__main__':
+    print("Bot is running locally in polling mode...")
+    build_application().run_polling()

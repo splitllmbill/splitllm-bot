@@ -1,3 +1,6 @@
+> Cloudflare hosting migration: see [CLOUDFLARE.md](CLOUDFLARE.md).
+> Backend Telegram adapters/linking are not implemented; bot activation is blocked.
+
 # SplitLLM Telegram Bot
 
 A standalone Telegram bot for the SplitLLM application, enforcing Service-to-Service authentication.
