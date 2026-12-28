@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "splitllm-bot",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-12-28",
+  "observability": { "enabled": true },
+  "containers": [{
+    "class_name": "SplitLLMBot",
+    "scheduling_policy": "durable_object",
+    "images": { "base": { "dockerfile": "./Dockerfile" } }
+  }],
+  "durable_objects": {
+    "bindings": [{ "name": "BOT", "class_name": "SplitLLMBot" }]
+  },
+  "exports": { "SplitLLMBot": { "type": "durable-object", "storage": "sqlite" } },
+  "vars": { "BACKEND_URL": "https://api.splitllm.com", "BOT_ENABLED": "false" }
+}

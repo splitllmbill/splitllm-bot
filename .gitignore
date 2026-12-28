@@ -1,0 +1,8 @@
+
+node_modules/
+.wrangler/
+.dev.vars*
+*.secrets.json
+.venv/
+__pycache__/
+.env
